@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<title>വരവ് ചെലവ് കണക്ക്</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6a64;--bd:#e3e1da;--in:#1a7f4b;--ex:#c2392b;--ac:#2d5be3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--card:#1f1f1d;--tx:#f0efe9;--mut:#a09f97;--bd:#33332f;--in:#4cc38a;--ex:#ff7b6b;--ac:#7c9bff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141413;--card:#1f1f1d;--tx:#f0efe9;--mut:#a09f97;--bd:#33332f;--in:#4cc38a;--ex:#ff7b6b;--ac:#7c9bff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Noto Sans Malayalam","Segoe UI",sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.sum small{display:block;color:var(--mut);font-size:12px}
+.sum b{font-size:17px}
+.in{color:var(--in)}.ex{color:var(--ex)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input,select,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;min-width:0}
+input{flex:1}
+button{cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.work{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.work.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.work h3{margin:0;font-size:16px}
+.work small{color:var(--mut)}
+.ent{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}
+.ent small{color:var(--mut);display:block}
+.x{background:none;border:none;color:var(--mut);padding:4px 8px}
+.empty{color:var(--mut);text-align:center;padding:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}th,td{padding:7px 4px;text-align:right;border-top:1px solid var(--bd)}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500;font-size:12px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tabs button{flex:1}
+.tabs .a-in{background:var(--in);color:#fff;border-color:var(--in)}
+.tabs .a-ex{background:var(--ex);color:#fff;border-color:var(--ex)}
+</style>
+</head>
+<body>
+<main>
+<h1>💰 വരവ് ചെലവ് കണക്ക്</h1>
+<div class="card sum" id="total"></div>
+
+<div class="card">
+<div class="row">
+<input id="wn" placeholder="പുതിയ വർക്കിന്റെ പേര്" maxlength="60">
+<button class="p" id="addw">+ വർക്ക്</button>
+</div>
+</div>
+
+<div id="works"></div>
+<div id="detail"></div>
+<div class="card" id="report" style="display:none"></div>
+</main>
+<script>
+var S={works:[],sel:null,type:'in'};
+try{var d=JSON.parse(localStorage.getItem('ledger-v1'));if(d&&d.works)S.works=d.works;S.sel=d&&d.sel||null}catch(e){}
+function save(){try{localStorage.setItem('ledger-v1',JSON.stringify({works:S.works,sel:S.sel}))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function money(n){return '₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function calc(w){var i=0,e=0;w.entries.forEach(function(x){x.type==='in'?i+=x.amt:e+=x.amt});return{i:i,e:e,b:i-e}}
+function today(){var t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+function render(){
+  var I=0,E=0;
+  S.works.forEach(function(w){var c=calc(w);I+=c.i;E+=c.e});
+  $('total').innerHTML='<div><small>ആകെ വരവ്</small><b class="in">'+money(I)+'</b></div><div><small>ആകെ ചെലവ്</small><b class="ex">'+money(E)+'</b></div><div><small>ബാലൻസ്</small><b class="'+(I-E<0?'ex':'in')+'">'+money(I-E)+'</b></div>';
+  $('works').innerHTML=S.works.length?S.works.map(function(w){var c=calc(w);
+    return '<div class="card work'+(w.id===S.sel?' on':'')+'" data-id="'+w.id+'"><div><h3>'+esc(w.name)+'</h3><small>വരവ് '+money(c.i)+' · ചെലവ് '+money(c.e)+(w.agreed>0?' · ബാക്കി കിട്ടാനുള്ളത് '+money(Math.max(0,w.agreed-c.i)):'')+'</small></div><b class="'+(c.b<0?'ex':'in')+'">'+money(c.b)+'</b></div>'}).join(''):'<div class="empty">ആദ്യത്തെ വർക്ക് ചേർക്കൂ</div>';
+  var w=S.works.filter(function(x){return x.id===S.sel})[0];
+  report();if(!w){$('detail').innerHTML='';return}
+  var c=calc(w);
+  var h='<div class="card"><h3 style="margin:0 0 10px">'+esc(w.name)+' – ബാലൻസ് <span class="'+(c.b<0?'ex':'in')+'">'+money(c.b)+'</span></h3>'
+   +(w.agreed>0?'<p style="margin:0 0 10px;color:var(--mut)">ഉടമ്പടി തുക '+money(w.agreed)+' · <b>ബാക്കി കിട്ടാനുള്ളത് '+money(Math.max(0,w.agreed-c.i))+'</b></p>':'')+'<div class="row" style="margin-bottom:10px"><input id="ag" type="number" inputmode="decimal" min="0" placeholder="ആകെ കിട്ടാനുള്ള തുക" value="'+(w.agreed||'')+'"><button id="sag">സെറ്റ്</button></div>'+'<div class="tabs"><button id="t-in" class="'+(S.type==='in'?'a-in':'')+'">വരവ്</button><button id="t-ex" class="'+(S.type==='ex'?'a-ex':'')+'">ചെലവ്</button></div>'
+   +'<div class="row"><input id="amt" type="number" inputmode="decimal" min="0" placeholder="തുക"><input id="dt" type="date" value="'+today()+'"></div>'
+   +'<div class="row" style="margin-top:8px"><input id="nt" placeholder="കുറിപ്പ് (ഓപ്ഷണൽ)" maxlength="80"><button class="p" id="adde">ചേർക്കുക</button></div></div>'
+   +'<div class="card">'+(w.entries.length?w.entries.slice().sort(function(a,b){return b.date<a.date?-1:b.date>a.date?1:b.id-a.id}).map(function(x){
+     return '<div class="ent"><div>'+esc(x.note||(x.type==='in'?'വരവ്':'ചെലവ്'))+'<small>'+esc(x.date)+'</small></div><div><b class="'+x.type+'">'+(x.type==='in'?'+':'−')+money(x.amt)+'</b><button class="x" data-del="'+x.id+'" title="നീക്കുക">✕</button></div></div>'}).join(''):'<div class="empty">ഇതുവരെ എൻട്രികൾ ഇല്ല</div>')
+   +'<div style="text-align:right;margin-top:8px"><button class="x" id="delw">ഈ വർക്ക് ഒഴിവാക്കുക</button></div></div>';
+  $('detail').innerHTML=h;
+}
+function saveFile(o){
+  var C=window.Capacitor,P=C&&C.Plugins;
+  if(P&&P.Filesystem&&P.Share){
+    return P.Filesystem.writeFile({path:o.filename,data:o.data,directory:'CACHE',encoding:'utf8'}).then(function(r){return P.Share.share({title:o.filename,files:[r.uri]})}).then(function(){return{status:'saved'}},function(e){var m=String(e&&e.message||e);throw{code:/cancel/i.test(m)?'declined':'error'}});
+  }
+  return new Promise(function(res){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.data],{type:'text/csv'}));a.download=o.filename;document.body.appendChild(a);a.click();a.remove();res({status:'saved'})});
+}
+var DL={save:saveFile};
+S.rs='all';
+function scope(){return S.rs==='all'?S.works:S.works.filter(function(w){return String(w.id)===S.rs})}
+function months(){var m={};scope().forEach(function(w){w.entries.forEach(function(x){var k=String(x.date).slice(0,7);m[k]=m[k]||{i:0,e:0};x.type==='in'?m[k].i+=x.amt:m[k].e+=x.amt})});return Object.keys(m).sort().reverse().map(function(k){return{k:k,i:m[k].i,e:m[k].e}})}
+function report(){
+  var r=$('report');if(!S.works.length){r.style.display='none';return}r.style.display='';
+  if(S.rs!=='all'&&!S.works.some(function(w){return String(w.id)===S.rs}))S.rs='all';
+  var rows=months();
+  r.innerHTML='<h3 style="margin:0 0 10px">📊 മാസ റിപ്പോർട്ട്</h3><select id="rs" style="width:100%"><option value="all">എല്ലാ വർക്കും</option>'+S.works.map(function(w){return '<option value="'+w.id+'">'+esc(w.name)+'</option>'}).join('')+'</select>'
+   +(rows.length?'<table><tr><th>മാസം</th><th>വരവ്</th><th>ചെലവ്</th><th>ബാലൻസ്</th></tr>'+rows.map(function(m){return '<tr><td>'+esc(m.k)+'</td><td class="in">'+money(m.i)+'</td><td class="ex">'+money(m.e)+'</td><td class="'+(m.i-m.e<0?'ex':'in')+'"><b>'+money(m.i-m.e)+'</b></td></tr>'}).join('')+'</table>':'<div class="empty">എൻട്രികൾ ഇല്ല</div>')
+   +(DL&&rows.length?'<div class="row" style="margin-top:12px"><button id="dl1">⬇ എല്ലാ എൻട്രികളും (CSV)</button><button id="dl2">⬇ മാസ റിപ്പോർട്ട് (CSV)</button></div><small id="dmsg" style="color:var(--mut);display:block;margin-top:6px">Excel-ൽ തുറക്കാവുന്ന ഫയൽ</small>':'');
+  $('rs').value=S.rs;
+}
+document.addEventListener('change',function(e){if(e.target.id==='rs'){S.rs=e.target.value;report()}});
+function csv(rows){return '\ufeff'+rows.map(function(r){return r.map(function(c){c=String(c);if(/^[=+\-@]/.test(c))c="'"+c;return /[",\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\r\n')}
+function exp(id){
+  if(!DL)return;var rows,name;
+  if(id==='dl1'){rows=[['വർക്ക്','തീയതി','തരം','തുക','കുറിപ്പ്']];scope().forEach(function(w){w.entries.slice().sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(x){rows.push([w.name,x.date,x.type==='in'?'വരവ്':'ചെലവ്',x.amt,x.note||''])})});name='entries.csv'}
+  else{rows=[['മാസം','വരവ്','ചെലവ്','ബാലൻസ്']];months().reverse().forEach(function(m){rows.push([m.k,m.i,m.e,m.i-m.e])});name='monthly-report.csv'}
+  DL.save({filename:name,data:csv(rows)}).then(function(){$('dmsg').textContent='ഫയൽ സേവ് ചെയ്തു ✓'},function(er){$('dmsg').textContent=er&&er.code==='declined'?'ഡൗൺലോഡ് റദ്ദാക്കി':'ഈ ഉപകരണത്തിൽ ഡൗൺലോഡ് സാധ്യമല്ല'})
+}
+function addWork(){var n=$('wn').value.trim();if(!n)return;var w={id:Date.now(),name:n,entries:[]};S.works.push(w);S.sel=w.id;$('wn').value='';save();render()}
+$('addw').onclick=addWork;
+$('wn').onkeydown=function(e){if(e.key==='Enter')addWork()};
+document.addEventListener('click',function(e){
+  var t=e.target,wk=t.closest('.work');
+  if(wk){S.sel=Number(wk.dataset.id);save();render();return}
+  if(t.id==='dl1'||t.id==='dl2'){exp(t.id);return}
+  if(t.id==='t-in'||t.id==='t-ex'){S.type=t.id==='t-in'?'in':'ex';render();return}
+  var w=S.works.filter(function(x){return x.id===S.sel})[0];if(!w)return;
+  if(t.id==='sag'){w.agreed=parseFloat($('ag').value)||0;save();render();return}
+  if(t.id==='adde'){var a=parseFloat($('amt').value);if(!(a>0)){$('amt').focus();return}
+    w.entries.push({id:Date.now(),type:S.type,amt:a,note:$('nt').value.trim(),date:$('dt').value||today()});save();render();return}
+  if(t.dataset.del){w.entries=w.entries.filter(function(x){return String(x.id)!==t.dataset.del});save();render();return}
+  if(t.id==='delw'){if(t.dataset.ok){S.works=S.works.filter(function(x){return x.id!==w.id});S.sel=null;save();render()}else{t.dataset.ok=1;t.textContent='ഉറപ്പാണോ? വീണ്ടും അമർത്തുക'}}
+});
+render();
+</script>
+</body>
+</html>
